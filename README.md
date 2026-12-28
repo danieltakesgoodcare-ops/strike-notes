@@ -30,7 +30,7 @@ Open [the app](https://danieltakesgoodcare-ops.github.io/strike-notes/), then:
 - **iPhone, iPad (Safari):** Share > **Add to Home Screen**. Do this before you write anything important: Safari deletes what a website saved after about a week without a visit, but not for apps on the Home Screen.
 - **Mac:** Safari: File > **Add to Dock**. Chrome: the install button in the address bar.
 
-Tested so far: Chrome and Edge on Windows, Firefox on Windows (mouse and touch), a Samsung tablet with an S Pen, and the screen sizes of iPhones, iPads and Android phones. **Not tested yet on a real iPhone, iPad, Mac or Linux computer.** If something is off there, please open an issue. Make a backup now and then (menu > Backup): your notes live only on your device.
+Tested so far: Chrome and Edge on Windows, Firefox on Windows (mouse and touch), a Samsung tablet with an S Pen, and the screen sizes of iPhones, iPads and Android phones. **Not tested yet on a real iPhone, iPad, Mac or Linux computer.** If something is off there, please open an issue.
 
 Your notes stay in that browser on that device. Clearing the browser's data deletes them, so use **Back up to a file** on the first page now and then.
 
