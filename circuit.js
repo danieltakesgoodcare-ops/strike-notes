@@ -236,5 +236,80 @@ function [t, volt, amp] = solveCircuit(parts, stopTime)
     end
 end
 ` }; }
-const X = { KIND, toMatlab, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
+/* The same script, but it draws the circuit as a Simulink model (needs only Simulink) and runs that. */
+const SIMULINK = `[A, B, C, D, start, diodes] = equations(parts);
+
+% The model: the sources go in, dx = A*x + B*u is added up over time, C*x + D*u gives every part's voltage and current.
+m = 'strike_model'; if bdIsLoaded(m), close_system(m, 0); end
+new_system(m); open_system(m); n = size(parts, 1); lib = 'simulink/'; in = {};
+for k = 1:n
+    b = [m '/' parts{k, 2}]; at = [40, 40 + 70 * numel(in), 100, 75 + 70 * numel(in)];
+    switch parts{k, 1}
+        case {'V', 'I'}, add_block([lib 'Sources/Constant'], b, 'Value', parts{k, 2}, 'Position', at);
+        case 'sine', add_block([lib 'Sources/Sine Wave'], b, 'Amplitude', parts{k, 2}, 'Frequency', ['2*pi*f_' parts{k, 2}], 'SampleTime', '0', 'Position', at);
+        case {'square', 'triangle'}
+            wave = {'%s*sgn(sin(2*pi*f_%s*u)+1e-9)', '%s*2/pi*asin(sin(2*pi*f_%s*u))'}; f = sprintf(wave{1 + strcmp(parts{k, 1}, 'triangle')}, parts{k, 2}, parts{k, 2});
+            add_block([lib 'Sources/Clock'], [b ' time'], 'Position', at - [0 0 30 5]); add_block([lib 'User-Defined Functions/Fcn'], b, 'Expr', f, 'Position', at + [60 0 60 0]); add_line(m, [parts{k, 2} ' time/1'], [parts{k, 2} '/1']);
+        case 'D', d = find(diodes(:, 1) == k); q = sprintf('(%g*0.02585)', parts{k, 6});
+            add_block([lib 'Signal Routing/Selector'], [b ' voltage'], 'InputPortWidth', num2str(size(A, 1)), 'Indices', num2str(diodes(d, 2)), 'Position', at - [0 0 20 5]);
+            add_block([lib 'Discontinuities/Saturation'], [b ' limit'], 'UpperLimit', ['40*' q], 'LowerLimit', '-1e4', 'Position', at + [55 0 45 0]);
+            add_block([lib 'User-Defined Functions/Fcn'], b, 'Expr', sprintf('%s*(exp(u/%s)-1)', parts{k, 2}, q), 'Position', at + [120 0 160 0]);
+            add_line(m, {[parts{k, 2} ' voltage/1'], [parts{k, 2} ' limit/1']}, {[parts{k, 2} ' limit/1'], [parts{k, 2} '/1']});
+        otherwise, continue
+    end
+    in{end + 1} = parts{k, 2}; %#ok<SAGROW>
+end
+box = @(x, y) [x y x+60 y+40]; add_block([lib 'Signal Routing/Mux'], [m '/u'], 'Inputs', num2str(numel(in)), 'Position', [330 40 335 40 + 70 * numel(in)]);
+for k = 1:numel(in), add_line(m, [in{k} '/1'], sprintf('u/%d', k), 'autorouting', 'on'); end
+gain = @(name, x, y) add_block([lib 'Math Operations/Gain'], [m '/' name], 'Gain', name, 'Multiplication', 'Matrix(K*u)', 'Position', box(x, y));
+gain('B', 390, 60); gain('A', 480, 150); gain('C', 690, 60); gain('D', 690, 180); set_param([m '/A'], 'Orientation', 'left');
+add_block([lib 'Math Operations/Sum'], [m '/dx'], 'Inputs', '++', 'IconShape', 'rectangular', 'Position', [490 60 515 100]); add_block([lib 'Continuous/Integrator'], [m '/x'], 'InitialCondition', 'start', 'Position', box(560, 60));
+add_block([lib 'Math Operations/Sum'], [m '/y'], 'Inputs', '++', 'IconShape', 'rectangular', 'Position', [800 60 825 100]);
+add_block([lib 'Signal Routing/Demux'], [m '/parts'], 'Outputs', sprintf('[%d %d]', n, n), 'Position', [860 50 865 110]);
+add_block([lib 'Sinks/Scope'], [m '/Voltages and currents'], 'NumInputPorts', '2', 'Position', [1000 55 1050 105]);
+add_block([lib 'Sinks/To Workspace'], [m '/Save'], 'VariableName', 'y', 'SaveFormat', 'Array', 'Position', [890 150 950 180]);
+wires = {'u/1', 'B/1'; 'B/1', 'dx/1'; 'A/1', 'dx/2'; 'dx/1', 'x/1'; 'x/1', 'A/1'; 'x/1', 'C/1'; 'u/1', 'D/1'; 'C/1', 'y/1'; 'D/1', 'y/2'; 'y/1', 'parts/1'; 'y/1', 'Save/1'; 'parts/1', 'Voltages and currents/1'; 'parts/2', 'Voltages and currents/2'};
+for k = 1:size(wires, 1), add_line(m, wires{k, 1}, wires{k, 2}, 'autorouting', 'on'); end
+for k = 1:size(diodes, 1), add_line(m, 'x/1', [parts{diodes(k, 1), 2} ' voltage/1'], 'autorouting', 'on'); end
+set_param(m, 'StopTime', 'stopTime', 'Solver', 'ode23t', 'MaxStep', 'stopTime/1000', 'RelTol', '1e-5', 'AbsTol', '1e-9');
+set_param(m, 'ZoomFactor', 'FitSystem'); out = sim(m); t = out.tout; volt = out.y(:, 1:n)'; amp = out.y(:, n + 1:end)';
+
+figure('Name', 'Circuit from Strike Notes'); names = parts(:, 2)';
+subplot(2, 1, 1); plot(t, volt, 'LineWidth', 1.5); ylabel('Voltage (V)'); legend(names); grid on
+subplot(2, 1, 2); plot(t, amp, 'LineWidth', 1.5); ylabel('Current (A)'); xlabel('Time (s)'); grid on
+fprintf('At the end:\\n');
+for k = 1:numel(names), fprintf('  %s: %.4g V, %.4g A\\n', names{k}, volt(k, end), amp(k, end)); end
+
+function [A, B, C, D, start, diodes] = equations(parts)
+% Kirchhoff's laws once, solved for the capacitors' voltages and the coils' currents (x) and the sources and diodes (u).
+    n = size(parts, 1); kind = parts(:, 1); from = [parts{:, 3}]; to = [parts{:, 4}]; val = [parts{:, 5}]; nodes = max([from to]);
+    isE = ismember(kind, {'V', 'sine', 'square', 'triangle'})'; isC = ismember(kind, {'C', 'D'})'; isL = strcmp(kind, 'L')'; isU = isE | ismember(kind, {'I', 'D'})';
+    isX = isC | isL; row = zeros(1, n); row(isE | isC) = nodes + (1:nnz(isE | isC)); X = zeros(1, n); X(isX) = 1:nnz(isX); U = zeros(1, n); U(isU) = nnz(isX) + (1:nnz(isU));
+    all_ = nodes + nnz(isE | isC); w = nnz(isX) + nnz(isU); G = 1e-12 * eye(all_); Z = zeros(all_, w); size_ = val; size_(strcmp(kind, 'D')) = 1e-11; % a diode's own small capacitor
+    for k = 1:n
+        a = from(k); b = to(k); push = 0;
+        if row(k)
+            r = row(k); up = 1 - 2 * isE(k); G(r, r) = 0; if isC(k), G(r, r) = -1e-3; end
+            if a, G(r, a) = up; G(a, r) = up; end
+            if b, G(r, b) = -up; G(b, r) = -up; end
+            if isE(k), Z(r, U(k)) = 1; else, Z(r, X(k)) = 1; end
+        end
+        if kind{k} == "R", g = 1 / val(k); if a, G(a, a) = G(a, a) + g; end, if b, G(b, b) = G(b, b) + g; end, if a && b, G(a, b) = G(a, b) - g; G(b, a) = G(b, a) - g; end, end
+        if isL(k), push = X(k); elseif isU(k) && ~isE(k), push = U(k); end
+        if push, if a, Z(a, push) = Z(a, push) - 1; end, if b, Z(b, push) = Z(b, push) + 1; end, end
+    end
+    S = [G \\ Z; zeros(1, w)]; node = @(k) S(k + (k == 0) * (all_ + 1), :); v = zeros(n, w); i = v; F = zeros(nnz(isX), w);
+    for k = 1:n
+        v(k, :) = (1 - 2 * isE(k)) * (node(from(k)) - node(to(k)));
+        if kind{k} == "R", i(k, :) = v(k, :) / val(k); elseif isE(k), i(k, :) = -S(row(k), :); elseif isC(k), i(k, :) = S(row(k), :); end
+        if isC(k), F(X(k), :) = i(k, :) / size_(k); elseif isL(k), F(X(k), :) = v(k, :) / val(k); i(k, X(k)) = 1; end
+        if isU(k) && ~isE(k), i(k, U(k)) = i(k, U(k)) + 1; end
+    end
+    s = nnz(isX); A = F(:, 1:s); B = F(:, s+1:end); C = [v(:, 1:s); i(:, 1:s)]; D = [v(:, s+1:end); i(:, s+1:end)]; d = find(strcmp(kind, 'D'))'; diodes = [d(:) reshape(X(d), [], 1)];
+    if ~s, A = 0; B = zeros(1, size(D, 2)); C = zeros(2 * n, 1); s = 1; end % nothing that stores energy
+    start = zeros(s, 1);
+end
+`;
+function toSimulink(parts) { const r = toMatlab(parts); if (r.no) return r; const i = r.text.indexOf("[t, volt, amp] = solveCircuit("); return { text: r.text.slice(0, i).replace("for plain MATLAB.", "as a Simulink model.") + SIMULINK }; }
+const X = { KIND, toMatlab, toSimulink, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
 })(typeof self !== "undefined" ? self : globalThis);
