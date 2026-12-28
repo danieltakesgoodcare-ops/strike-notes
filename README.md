@@ -4,11 +4,11 @@ A free, open-source notebook for engineering students who write by hand. Cross o
 
 **New in 3.8:** [a one-minute video](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#new) about backups to your cloud, messy circuits, full screen and export.
 
-**[Open Strike Notes](https://danieltakesgoodcare-ops.github.io/strike-notes/)** · **[Watch what it can do](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)**
+**[Open Strike Notes](https://danieltakesgoodcare-ops.github.io/strike-notes/)** · **[Watch what it can do](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)** · **[Join the Discord](https://discord.gg/mY5XbGdw8F)**
 
 [![Watch Strike Notes](docs/strike-notes.jpg)](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)
 
-Nothing to install, no account, no ads. It runs in your browser, and after the first visit it also opens without internet. This is an early version. It gets used on a Samsung tablet with an S Pen; other devices are less tested, so [tell me what breaks](https://github.com/danieltakesgoodcare-ops/strike-notes/issues).
+Nothing to install, no account, no ads. It runs in your browser, and after the first visit it also opens without internet. This is an early version. It gets used on a Samsung tablet with an S Pen; other devices are less tested, so [tell me what breaks](https://github.com/danieltakesgoodcare-ops/strike-notes/issues), or ask on [Discord](https://discord.gg/mY5XbGdw8F).
 
 ## What it does
 
