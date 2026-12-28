@@ -2,6 +2,8 @@
 
 A free, open-source notebook for engineering students who write by hand. Cross out a mistake instead of erasing it, solve the math you wrote, and run the circuit you drew.
 
+**New in 3.8:** [a one-minute video](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#new) about backups to your cloud, messy circuits, full screen and export.
+
 **[Open Strike Notes](https://danieltakesgoodcare-ops.github.io/strike-notes/)** · **[Watch what it can do](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)**
 
 [![Watch Strike Notes](docs/strike-notes.jpg)](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)
@@ -14,6 +16,8 @@ Nothing to install, no account, no ads. It runs in your browser, and after the f
 - **Cross out like in a lab book.** Circle a mistake: it gets a red X and stays readable. If you like, the good work moves on to a clean page.
 - **Solve.** Circle a handwritten problem and tap **Solve**: equations, derivatives, integrals, fractions. Or write `2 + 2 =` and the answer appears.
 - **Run circuits.** Circle a circuit you drew and tap **Run circuit**. It opens beside your note, you type your real values, and it runs with voltages, currents and a graph. Add it to the note and both stand side by side in the PDF.
+- **Circuits full screen.** Change values while it runs, or try a rule, like "Double every source". **Save** puts the colored circuit beside your drawing and on a page of its own. It also saves by itself every 10 minutes, if something changed.
+- **Export circuits.** To Multisim or LTspice (a `.cir` netlist), or to MATLAB (a script that solves the circuit and plots it, no toolbox needed. It can't do transistors or op-amps yet).
 - **Files.** Opens PDFs, photos (also from an iPhone), Notability notes and SPICE netlists. Saves PDFs (kept under 35 MB), PDFs you can edit again, pictures and circuit files.
 - **Lab mode.** Numbered pages, date and sign-off lines, black pen, no erasing.
 - **Nothing gets lost.** A trash, older versions of every note (with your own server), and undo that still works after you close a note.

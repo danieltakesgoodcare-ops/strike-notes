@@ -84,7 +84,7 @@ function read(strokes) { // [[x, y], ...] each -> { parts, unsure } or null
   const inside = (s, o) => s !== o && s.mid[0] > o.b[0] && s.mid[0] < o.b[2] && s.mid[1] > o.b[1] && s.mid[1] < o.b[3] && s.size < o.size, used = new Set(), use = (...L) => L.forEach((s) => used.add(s));
   const part = (k, a, b, more) => { const e = { k, a, b, ...more }; parts.push(e); return e; };
   // circles: a source, or what stands inside
-  for (const s of S) { if (s.gap > s.size * .35 || s.size > big * .45 || s.size < U * 5) continue; const c = [(s.b[0] + s.b[2]) / 2, (s.b[1] + s.b[3]) / 2], R = s.P.map((p) => dist(p, c)), m = R.reduce((a, b) => a + b) / R.length, sd = Math.sqrt(R.reduce((a, r) => a + (r - m) ** 2, 0) / R.length); if (sd / m > .13 || s.K.length < 6 && s.L < 6 * m * .9) continue; s.round = m; s.c = c; }
+  for (const s of S) { if (s.gap > s.size * .35 || s.size > big * .58 || s.size < U * 5) continue; const c = [(s.b[0] + s.b[2]) / 2, (s.b[1] + s.b[3]) / 2], [sd, m] = roundness(s.P, c); if (sd / m > .13 || s.K.length < 6 && s.L < 6 * m * .9) continue; s.round = m; s.c = c; }
   const circles = S.filter((s) => s.round).filter((s, _, L) => !L.some((o) => o !== s && inside(s, o)));
   const ends = () => S.filter((s) => !used.has(s) && !s.round).flatMap((s) => [s.P[0], s.P.at(-1)]);
   const across = (c, r) => { // which way a part lies: where the wires come in
@@ -92,8 +92,9 @@ function read(strokes) { // [[x, y], ...] each -> { parts, unsure } or null
   for (const s of circles) { const In = S.filter((o) => !used.has(o) && inside(o, s) && o !== s); let k = "v", flip = false; const h = (use(s, ...In), across(s.c, s.round)), r = s.round;
     const st = In.filter((o) => o.straight), cx = st.some((p, i) => st.slice(i + 1).some((q) => crosses(p, q) && p.size > r * .8 && q.size > r * .8)), tri = In.find((o) => o.gap < o.size * .35 && o.K.length >= 4 && o.K.length <= 6);
     const wave = In.find((o) => !o.straight && o.gap > o.size * .5 && o.L / o.gap > 1.05 && o.K.length >= 3), arrow = In.find((o) => o.straight && o.size > r * .8) && In.length >= 2 && In.length <= 3 && !cx;
-    if (tri) k = "e"; else if (cx) k = "b"; else if (In.length === 1 && wave) k = "a"; else if (arrow && !In.some((o) => o.straight && o.size < r * .5 && dist(o.mid, s.c) > r * .3 && In.length > 3)) k = st.length === In.length && In.length === 3 && st.filter((o) => o.size < r * .8).length === 3 ? "v" : "i";
-    const plus = st.map((p, i) => st.slice(i + 1).find((q) => crosses(p, q)) ? p.mid : null).find(Boolean); if (k === "v" && plus) flip = h ? plus[0] < s.c[0] : plus[1] > s.c[1]; if (k === "b" && !cx) k = "v";
+    const pm = tri ? null : plusOf(In, r);
+    if (tri) k = "e"; else if (pm) k = "v"; else if (cx) k = "b"; else if (In.length === 1 && wave) k = "a"; else if (arrow && !In.some((o) => o.straight && o.size < r * .5 && dist(o.mid, s.c) > r * .3 && In.length > 3)) k = st.length === In.length && In.length === 3 && st.filter((o) => o.size < r * .8).length === 3 ? "v" : "i";
+    const plus = pm || st.map((p, i) => st.slice(i + 1).find((q) => crosses(p, q)) ? p.mid : null).find(Boolean); if (k === "v" && plus) flip = h ? plus[0] < s.c[0] : plus[1] > s.c[1]; if (k === "b" && !cx) k = "v";
     const A = h ? [s.c[0] - r, s.c[1]] : [s.c[0], s.c[1] + r], B = h ? [s.c[0] + r, s.c[1]] : [s.c[0], s.c[1] - r]; part(k, flip ? B : A, flip ? A : B); }
   // resistors (zigzag) and coils (loops) can sit in the middle of a long stroke
   for (const s of S) { if (used.has(s)) continue; const Z = zigzag(s, U) || coil(s, U); if (!Z) continue; use(s); part(Z.k, s.P[Z.i], s.P[Z.j]); if (Z.i > 2 && lenOf(s.P.slice(0, Z.i + 1)) > U * 4) wires.push(s.P.slice(0, Z.i + 1)); if (Z.j < s.P.length - 3 && lenOf(s.P.slice(Z.j)) > U * 4) wires.push(s.P.slice(Z.j)); }
@@ -117,6 +118,10 @@ function read(strokes) { // [[x, y], ...] each -> { parts, unsure } or null
 function spots(e) { if (e.k !== "o") return [e.a, e.b]; const n = dist(e.a, e.b), px = (e.b[1] - e.a[1]) / n, py = -(e.b[0] - e.a[0]) / n, h = n / 4; return [[e.a[0] + px * h, e.a[1] + py * h], [e.a[0] - px * h, e.a[1] - py * h], e.b]; }
 const gapTo = (p, P) => { let m = 1e9; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L)) : 0; m = Math.min(m, Math.hypot(p[0] - a[0] - t * (b[0] - a[0]), p[1] - a[1] - t * (b[1] - a[1]))); } return m; };
 function crosses(p, q) { const a = p.P[0], b = p.P.at(-1), c = q.P[0], d = q.P.at(-1), f = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; }
+/* how round: people draw a circle as a leaning egg, so the egg is made round first. An egg much longer than wide is something else */
+function roundness(P, c) { const of = (Q, c) => { const R = Q.map((p) => dist(p, c)), m = R.reduce((a, b) => a + b) / R.length; return [Math.sqrt(R.reduce((a, r) => a + (r - m) ** 2, 0) / R.length), m]; }, a = of(P, c); if (a[0] / a[1] <= .13) return a; const o = mean(P); let xx = 0, yy = 0, xy = 0; for (const p of P) { const x = p[0] - o[0], y = p[1] - o[1]; xx += x * x; yy += y * y; xy += x * y; } const t = Math.atan2(2 * xy, xx - yy) / 2, C = Math.cos(t), D = Math.sin(t), Q = P.map((p) => { const x = p[0] - o[0], y = p[1] - o[1]; return [x * C + y * D, y * C - x * D]; }), sx = Math.sqrt(Q.reduce((s, q) => s + q[0] ** 2, 0) / Q.length), sy = Math.sqrt(Q.reduce((s, q) => s + q[1] ** 2, 0) / Q.length); if (sx > sy * 1.6) return a; const e = of(Q.map((q) => [q[0] * sy / sx, q[1]]), [0, 0]); return e[0] / e[1] < .1 ? [e[0] / e[1] * a[1], a[1]] : a; }
+/* a plus in a circle: two short lines, about upright to each other, that meet in the middle of at least one of them, also when they don't quite cross -> where it is */
+function plusOf(In, r) { if (In.length < 2 || In.length > 4) return null; for (const p of In) for (const q of In) { if (p === q || p.size > r * 1.1 || q.size > r * 1.1 || dist(p.P[0], p.P.at(-1)) < p.L * .6 || dist(q.P[0], q.P.at(-1)) < q.L * .6) continue; const d = Math.abs(Math.sin(ang(p.P[0], p.P.at(-1)) - ang(q.P[0], q.P.at(-1)))); if (d < .75) continue; let m = 1e9, at = 0; p.P.forEach((x, i) => { const g = gapTo(x, q.P); if (g < m) { m = g; at = i; } }); const f = at / (p.P.length - 1); if (m < r * .14 && f > .22 && f < .78) return p.P[at]; } return null; }
 const touches = (s, S, used, not, t) => S.some((o) => !not.includes(o) && !used.has(o) && !o.round && o.L > s.L * 1.3 && [o.P[0], o.P.at(-1)].some((p) => gapTo(p, s.P) < t));
 const joined = (s, S, used, not, U) => S.some((o) => !not.includes(o) && [o.P[0], o.P.at(-1)].some((p) => dist(p, s.mid) < Math.max(s.L * .33, U * 2.5) && gapTo(p, s.P) < Math.max(U * 3.5, s.L * .25)) && o.L > s.L * .35);
 function tip(s) { // the point of a triangle that lies level or upright, and the middle of its base
@@ -155,7 +160,7 @@ function roomy(L) { // a part gets 4 squares: it takes them from the straight wi
 const bare = (L) => L.map(({ k, a, b, v, f, wave, on: o, flip }) => ({ k, a, b, ...(v !== undefined ? { v } : {}), ...(f ? { f } : {}), ...(wave ? { wave } : {}), ...(o ? { on: true } : {}), ...(flip ? { flip: true } : {}) }));
 
 /* ---------- files ---------- */
-function toSpice(parts, title = "Circuit from Strike Notes") { names(parts); build(parts); const L = ["* " + title.replace(/[^\x20-\x7e]/g, "?")], M = new Set(), v = (x) => String(+x.toPrecision(6)); for (const e of parts) { const [a, b, c] = e.net; if ("rb".includes(e.k)) L.push(`R${e.name} ${a} ${b} ${v(e.v)}`); else if (e.k === "c" || e.k === "l") L.push(`${e.name} ${a} ${b} ${v(e.v)}`); else if (e.k === "v") L.push(`${e.name} ${b} ${a} DC ${v(e.v)}`); else if (e.k === "a") L.push(`${e.name} ${b} ${a} ` + (e.wave === "square" ? `PULSE(${-e.v} ${v(e.v)} 0 1n 1n ${v(.5 / (e.f || 60))} ${v(1 / (e.f || 60))})` : `SIN(0 ${v(e.v)} ${v(e.f || 60)})`)); else if (e.k === "i") L.push(`${e.name} ${a} ${b} DC ${v(e.v)}`); else if (e.k === "s") L.push(`R${e.name} ${a} ${b} ${e.on ? "1m" : "100g"} ; switch, ${e.on ? "closed" : "open"}`); else if (e.k === "d") { L.push(`${e.name} ${a} ${b} DSTRIKE`); M.add(".model DSTRIKE D(IS=2.5n N=1.75)"); } else if (e.k === "e") { const m = "LED" + String(e.v).replace(/\W/g, "_"); L.push(`${e.name} ${a} ${b} ${m}`); M.add(`.model ${m} D(IS=${v(led(e.v)[0])} N=2)`); } else if ("qp".includes(e.k)) { const m = (e.k === "q" ? "NPN" : "PNP") + Math.round(e.v); L.push(`${e.name} ${b} ${a} ${c} ${m}`); M.add(`.model ${m} ${e.k === "q" ? "NPN" : "PNP"}(IS=1e-14 BF=${v(e.v)})`); } else if (e.k === "m") { const m = "NM" + String(e.v).replace(/\W/g, "_"); L.push(`${e.name} ${b} ${a} ${c} ${c} ${m}`); M.add(`.model ${m} NMOS(VTO=${v(e.v)} KP=0.5)`); } else if (e.k === "o") L.push(`B${e.name} ${c} 0 V=${v(e.v)}*tanh(1e5*(V(${b})-V(${a}))/${v(e.v)})`); } return [...L, ...M, ".op", ".end", ""].join("\n"); }
+function toSpice(parts, title = "Circuit from Strike Notes") { names(parts); build(parts); const L = ["* " + title.replace(/[^\x20-\x7e]/g, "?")], M = new Set(), v = (x) => String(+x.toPrecision(6)); for (const e of parts) { const [a, b, c] = e.net; if ("rb".includes(e.k)) L.push(`${/^R/i.test(e.name) ? "" : "R"}${e.name} ${a} ${b} ${v(e.v)}`); else if (e.k === "c" || e.k === "l") L.push(`${e.name} ${a} ${b} ${v(e.v)}`); else if (e.k === "v") L.push(`${e.name} ${b} ${a} DC ${v(e.v)}`); else if (e.k === "a") L.push(`${e.name} ${b} ${a} ` + (e.wave === "square" ? `PULSE(${-e.v} ${v(e.v)} 0 1n 1n ${v(.5 / (e.f || 60))} ${v(1 / (e.f || 60))})` : `SIN(0 ${v(e.v)} ${v(e.f || 60)})`)); else if (e.k === "i") L.push(`${e.name} ${a} ${b} DC ${v(e.v)}`); else if (e.k === "s") L.push(`* the next line is switch ${e.name}, ${e.on ? "closed" : "open"}`, `R${e.name} ${a} ${b} ${e.on ? "1m" : "100g"}`); else if (e.k === "d") { L.push(`${e.name} ${a} ${b} DSTRIKE`); M.add(".model DSTRIKE D(IS=2.5n N=1.75)"); } else if (e.k === "e") { const m = "LED" + String(e.v).replace(/\W/g, "_"); L.push(`${e.name} ${a} ${b} ${m}`); M.add(`.model ${m} D(IS=${v(led(e.v)[0])} N=2)`); } else if ("qp".includes(e.k)) { const m = (e.k === "q" ? "NPN" : "PNP") + Math.round(e.v); L.push(`${e.name} ${b} ${a} ${c} ${m}`); M.add(`.model ${m} ${e.k === "q" ? "NPN" : "PNP"}(IS=1e-14 BF=${v(e.v)})`); } else if (e.k === "m") { const m = "NM" + String(e.v).replace(/\W/g, "_"); L.push(`${e.name} ${b} ${a} ${c} ${c} ${m}`); M.add(`.model ${m} NMOS(VTO=${v(e.v)} KP=0.5)`); } else if (e.k === "o") L.push(`B${e.name} ${c} 0 V=${v(e.v)}*tanh(1e5*(V(${b})-V(${a}))/${v(e.v)})`); } return [...L, ...M, ".op", ".end", ""].join("\n"); }
 function fromSpice(t) { // every part stands on its own, its ends carry the names of the wires
   const L = t.replace(/\r/g, "").replace(/\n\+/g, " ").split("\n").map((l) => l.replace(/;.*/, "").trim()), out = [], models = {}; for (const l of L) { const m = /^\.model\s+(\S+)\s+(\w+)/i.exec(l); if (m) models[m[1].toLowerCase()] = m[2].toLowerCase(); } let n = 0, left = 0; const spice = (s) => { const m = /^([-+]?[\d.]+(?:e[-+]?\d+)?)(meg|[fpnumkgt])?/i.exec(s || ""); return m ? +m[1] * (m[2] ? { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, meg: 1e6, g: 1e9, t: 1e12 }[m[2].toLowerCase()] : 1) : NaN; };
   const tag = (p, w, up) => { if (/^(0|gnd)$/i.test(w)) out.push({ k: "g", a: p, b: [p[0], p[1] + (up ? -1 : 1)] }); else out.push({ k: "n", a: p, b: [p[0], p[1] + (up ? -1 : 1)], v: w.toUpperCase() }); };
@@ -165,5 +170,71 @@ function fromSpice(t) { // every part stands on its own, its ends carry the name
     if (K === "q" || K === "m") { const u = { k: K === "m" ? "m" : models[(q[4] || "").toLowerCase()] === "pnp" ? "p" : "q", a: [x, y + 2], b: [x + 2, y + 2], v: K === "m" ? 2 : 100 }; out.push(u); const [g, d, s] = pins(u); tag(g, q[2], false); tag(d, q[1], true); tag(s, q[3], false); n++; return; } if (!/^[.*]/.test(l) && li) left++; }); return n ? { parts: out, left } : null; }
 function check(L) { // a file from somewhere else: only what a circuit can have
   if (!Array.isArray(L) || !L.length || L.length > 600) return null; const pt = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && Math.abs(n) < 5000), out = []; for (const e of L) { if (!e || !Object.hasOwn(KIND, e.k) || !pt(e.a) || !pt(e.b)) return null; const o = { k: e.k, a: e.a.slice(), b: e.b.slice() }; if (e.k === "n") o.v = String(e.v).slice(0, 24); else if (KIND[e.k][3] !== undefined) o.v = isFinite(e.v) && e.v !== null ? +e.v : KIND[e.k][3]; if (e.k === "a") { o.f = e.f > 0 ? +e.f : 60; if (["square", "triangle"].includes(e.wave)) o.wave = e.wave; } if (e.on) o.on = true; if (e.flip) o.flip = true; out.push(o); } return out; }
-const X = { KIND, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
+/* A script for plain MATLAB, no toolbox: values on top to play with, then the node equations, the numbers and a plot. */
+function toMatlab(parts) { names(parts); build(parts); const no = parts.filter((e) => "qpmo".includes(e.k)); if (no.length) return { no: no.map((e) => e.name) };
+  const v = (x) => String(+(+x).toPrecision(6)), L = [], P = [], m = (n) => { const k = String(n); if (k === "0") return 0; if (!id.has(k)) id.set(k, id.size + 1); return id.get(k); }, id = new Map(); for (const e of parts) { if ("wgn".includes(e.k)) continue; const [a, b] = e.net.map(m), what = e.k === "a" ? ({ square: "square", triangle: "triangle" }[e.wave] || "sine") : { r: "R", b: "R", s: "R", c: "C", l: "L", v: "V", i: "I", d: "D", e: "D" }[e.k], unit = { r: "ohm", b: "ohm, a lamp", s: `ohm, a switch that is ${e.on ? "closed" : "open"} (closed 1e-3, open 1e9)`, c: "F", l: "H", v: "V", a: "V, highest value", i: "A", d: "A, the diode's IS", e: "A, the LED's IS" }[e.k], val = e.k === "s" ? (e.on ? "1e-3" : "1e9") : e.k === "d" ? "2.5e-9" : e.k === "e" ? String(+led(e.v)[0].toPrecision(6)) : v(e.v);
+    L.push(`${e.name} = ${val}; % ${unit}`); if (e.k === "a") L.push(`f_${e.name} = ${v(e.f || 60)}; % Hz`); P.push(`    '${what}', '${e.name}', ${a}, ${b}, ${e.name}, ${e.k === "a" ? "f_" + e.name : e.k === "d" ? 1.75 : e.k === "e" ? 2 : 0}`); }
+  return { text: `% A circuit from Strike Notes, for plain MATLAB. Change a value below and press Run again.
+${L.join("\n")}
+stopTime = ${v(Math.max(1e-9, pace(parts) * 5))}; % seconds
+
+% kind, name, from node, to node, value, frequency (or a diode's N). Node 0 is ground. A battery's plus side is its second node.
+parts = {
+${P.join("\n")}
+};
+[t, volt, amp] = solveCircuit(parts, stopTime);
+
+figure('Name', 'Circuit from Strike Notes'); names = parts(:, 2)';
+subplot(2, 1, 1); plot(t, volt, 'LineWidth', 1.5); ylabel('Voltage (V)'); legend(names); grid on
+subplot(2, 1, 2); plot(t, amp, 'LineWidth', 1.5); ylabel('Current (A)'); xlabel('Time (s)'); grid on
+fprintf('At the end:\\n');
+for k = 1:numel(names), fprintf('  %s: %.4g V, %.4g A\\n', names{k}, volt(k, end), amp(k, end)); end
+
+function [t, volt, amp] = solveCircuit(parts, stopTime)
+% Kirchhoff's current law at every node, G * x = z, once per small step of time.
+    steps = 3000; h = stopTime / steps; t = (0:steps) * h; n = size(parts, 1);
+    kind = parts(:, 1); from = [parts{:, 3}]; to = [parts{:, 4}]; val = [parts{:, 5}]; more = [parts{:, 6}];
+    nodes = max([from to]); isV = ismember(kind, {'V', 'sine', 'square', 'triangle'})'; row = zeros(1, n); row(isV) = nodes + (1:nnz(isV)); size_ = nodes + nnz(isV);
+    volt = zeros(n, steps + 1); amp = volt; vOld = zeros(1, n); iOld = zeros(1, n); vD = zeros(1, n);
+    for s = 1:steps + 1
+        for try_ = 1:80
+            G = 1e-12 * eye(size_); z = zeros(size_, 1); g = zeros(1, n); i0 = zeros(1, n); e = zeros(1, n);
+            for k = 1:n
+                w = more(k) * t(s);
+                switch kind{k}
+                    case 'R', g(k) = 1 / val(k);
+                    case 'C', g(k) = val(k) / h; i0(k) = -g(k) * vOld(k);
+                    case 'L', g(k) = h / val(k); i0(k) = iOld(k);
+                    case 'D', q = more(k) * 0.02585; g(k) = val(k) / q * exp(vD(k) / q) + 1e-12; i0(k) = val(k) * (exp(vD(k) / q) - 1) - g(k) * vD(k);
+                    case 'I', i0(k) = val(k);
+                    case 'V', e(k) = val(k);
+                    case 'sine', e(k) = val(k) * sin(2 * pi * w);
+                    case 'square', e(k) = val(k) * (1 - 2 * (mod(w, 1) >= 0.5));
+                    case 'triangle', e(k) = val(k) * (1 - 4 * abs(mod(w + 0.25, 1) - 0.5));
+                end
+                a = from(k); b = to(k);
+                if isV(k)
+                    r = row(k); z(r) = e(k); G(r, r) = 0;
+                    if b, G(r, b) = 1; G(b, r) = 1; end
+                    if a, G(r, a) = -1; G(a, r) = -1; end
+                else
+                    if a, G(a, a) = G(a, a) + g(k); z(a) = z(a) - i0(k); end
+                    if b, G(b, b) = G(b, b) + g(k); z(b) = z(b) + i0(k); end
+                    if a && b, G(a, b) = G(a, b) - g(k); G(b, a) = G(b, a) - g(k); end
+                end
+            end
+            x = [G \\ z; 0]; at = @(k) x(k + (k == 0) * (size_ + 1))'; v = at(from) - at(to); done = true;
+            for k = find(strcmp(kind, 'D'))' % a diode bends: go toward the answer in small steps
+                q = more(k) * 0.02585; d = v(k) - vD(k); if abs(d) > 1e-7, done = false; end
+                if v(k) > 0.3 && d > 2 * q, d = q * log(1 + d / q); end
+                vD(k) = vD(k) + d;
+            end
+            if done, break, end
+        end
+        i = g .* v + i0; i(isV) = -x(row(isV)); v(isV) = -v(isV);
+        volt(:, s) = v; amp(:, s) = i; vOld = v; iOld = i;
+    end
+end
+` }; }
+const X = { KIND, toMatlab, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
 })(typeof self !== "undefined" ? self : globalThis);
