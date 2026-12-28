@@ -1,0 +1,22 @@
+# Strike Notes on a home server.  From this folder:  docker compose up -d   then open http://localhost:8820
+# To reach it from other devices, put a private network in front, such as Tailscale, and write the name you open it with into STRIKE_ALLOWED_HOST.
+# The server has no login: never open it to the internet.
+services:
+  strike:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    command: ["python", "/srv/app/server/strike-server.py"]
+    environment:
+      STRIKE_BIND: 0.0.0.0
+      STRIKE_ALLOWED_HOST: localhost        # for example notes.your-network.ts.net
+      STRIKE_APP: /srv/app
+      STRIKE_DATA: /data
+    volumes:
+      - ..:/srv/app:ro
+      - notes:/data
+    ports: ["127.0.0.1:8820:8820"]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  notes: {}

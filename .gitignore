@@ -1,0 +1,5 @@
+data/
+old/
+backup*/
+*.yaml.local
+__pycache__/

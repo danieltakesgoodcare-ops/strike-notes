@@ -1,0 +1,63 @@
+# Strike Notes
+
+A free, open-source notebook for engineering students who write by hand. Cross out a mistake instead of erasing it, solve the math you wrote, and run the circuit you drew.
+
+**[Open Strike Notes](https://danieltakesgoodcare-ops.github.io/strike-notes/)** · **[Watch what it can do](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)**
+
+[![Watch Strike Notes](docs/strike-notes.jpg)](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)
+
+Nothing to install, no account, no ads. It runs in your browser, and after the first visit it also opens without internet. This is an early version. It gets used on a Samsung tablet with an S Pen; other devices are less tested, so [tell me what breaks](https://github.com/danieltakesgoodcare-ops/strike-notes/issues).
+
+## What it does
+
+- **Write** with pen pressure on an endless page or on single pages, on graph, lined or blank paper. Your palm doesn't draw.
+- **Cross out like in a lab book.** Circle a mistake: it gets a red X and stays readable. If you like, the good work moves on to a clean page.
+- **Solve.** Circle a handwritten problem and tap **Solve**: equations, derivatives, integrals, fractions. Or write `2 + 2 =` and the answer appears.
+- **Run circuits.** Circle a circuit you drew and tap **Run circuit**. It opens beside your note, you type your real values, and it runs with voltages, currents and a graph. Add it to the note and both stand side by side in the PDF.
+- **Files.** Opens PDFs, photos (also from an iPhone), Notability notes and SPICE netlists. Saves PDFs (kept under 35 MB), PDFs you can edit again, pictures and circuit files.
+- **Lab mode.** Numbered pages, date and sign-off lines, black pen, no erasing.
+- **Nothing gets lost.** A trash, older versions of every note (with your own server), and undo that still works after you close a note.
+
+Math, handwriting and circuits are worked out **on your device**. Nothing you write is sent anywhere, unless you set up your own server.
+
+**Always check the answers.** The app shows how it read your handwriting ("I read it as ..."). Reading your writing can go wrong, and so can a drawn circuit. The simulator uses simplified parts, so it helps you learn and check homework. It doesn't replace measuring, and it's not for anything where a mistake could hurt someone.
+
+## Put it on your device
+
+Open [the app](https://danieltakesgoodcare-ops.github.io/strike-notes/), then:
+
+- **Android, Windows, Linux, Chromebook (Chrome or Edge):** menu > **Install app** or **Add to Home screen**.
+- **iPhone, iPad (Safari):** Share > **Add to Home Screen**.
+- **Mac:** Safari: File > **Add to Dock**. Chrome: the install button in the address bar.
+
+Your notes stay in that browser on that device. Clearing the browser's data deletes them, so use **Back up to a file** on the first page now and then.
+
+## Your own server (optional)
+
+With a small server at home, your notes are on all your devices. They save by themselves, or right away with **Save now**. Without internet they wait on the device. If two devices changed the same page, both versions are kept.
+
+```
+git clone https://github.com/danieltakesgoodcare-ops/strike-notes
+cd strike-notes
+python server/strike-server.py
+```
+
+Then open http://127.0.0.1:8820. It needs Python 3.10 or newer and nothing else. For Docker or a NAS, see [`server/compose.yaml`](server/compose.yaml).
+
+**The server has no login.** Keep it on your home network or in a private network such as Tailscale. Never open it to the internet.
+
+## Check the code
+
+```
+node tests/core_test.js
+node tests/solve_test.js
+node tests/circuit_test.js
+python tests/server_test.py
+node tests/app_test.mjs . sim        # the real app in a hidden browser; also: pages, canvas, files
+```
+
+There is no build step. The app is plain JavaScript: `core.js` (pages, joining two devices, PDF), `app.js` (the screen), `solve.js` (math), `circuit.js` and `sim.js` (circuits), `open.js` (other apps' files).
+
+## Credits and license
+
+The app's own code is under the [MIT license](LICENSE). It uses PDF.js, heic-to, Nerdamer, the CoMER handwriting model and ONNX Runtime, each under its own license: see [CREDITS.md](CREDITS.md).
