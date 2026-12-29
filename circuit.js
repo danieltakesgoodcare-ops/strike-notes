@@ -314,5 +314,62 @@ function [A, B, C, D, start, diodes] = equations(parts)
 end
 `;
 function toSimulink(parts) { const r = toMatlab(parts); if (r.no) return r; const i = r.text.indexOf("[t, volt, amp] = solveCircuit("); return { text: r.text.slice(0, i).replace("for plain MATLAB.", "as a Simulink model.") + SIMULINK }; }
-const X = { KIND, toMatlab, toSimulink, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
+/* The same script, but it builds the circuit from Simscape's real parts, laid out like the drawing (needs Simulink and Simscape). */
+function toSimscape(parts) { const r = toMatlab(parts); if (r.no) return r; const i = r.text.indexOf("[t, volt, amp] = solveCircuit("), P = parts.filter((e) => !"wgn".includes(e.k)), x0 = Math.min(...P.flatMap((e) => [e.a[0], e.b[0]])), y0 = Math.min(...P.flatMap((e) => [e.a[1], e.b[1]])), v = (x) => String(+x.toFixed(3));
+  return { text: r.text.slice(0, i).replace("for plain MATLAB.", "as a Simscape model.") + `% where each part sits in the drawing: x and y of its first end, then of its second end
+place = [
+${P.map((e) => `    ${v(e.a[0] - x0)} ${v(e.a[1] - y0)} ${v(e.b[0] - x0)} ${v(e.b[1] - y0)}`).join("\n")}
+];
+` + SIMSCAPE }; }
+const SIMSCAPE = `m = 'strike_simscape'; if bdIsLoaded(m), close_system(m, 0); end
+if isempty(which('fl_lib')), error('This model needs Simscape. The Simulink export works without it.'); end
+load_system('fl_lib'); load_system('nesl_utility'); new_system(m); open_system(m); n = size(parts, 1);
+el = 'fl_lib/Electrical/Electrical Elements/'; so = 'fl_lib/Electrical/Electrical Sources/'; ports = cell(n, 2); isSource = false(1, n);
+for k = 1:n
+    name = parts{k, 2}; b = [m '/' name]; kind = parts{k, 1}; isSource(k) = ismember(kind, {'V', 'I', 'sine', 'square', 'triangle'});
+    switch kind
+        case 'R', add_block([el 'Resistor'], b, 'R', name);
+        case 'C', add_block([el 'Capacitor'], b, 'c', name, 'c_unit', 'F');
+        case 'L', add_block([el 'Inductor'], b, 'l', name, 'l_unit', 'H');
+        case 'D', drop = parts{k, 6} * 0.02585 * log(0.005 / parts{k, 5}); add_block([el 'Diode'], b, 'Vf', sprintf('%.3g', drop), 'Ron', '1'); % the voltage at which about 5 mA flow
+        case 'V', add_block([so 'DC Voltage Source'], b, 'v0', name);
+        case 'I', add_block([so 'DC Current Source'], b, 'i0', name);
+        case 'sine', add_block([so 'AC Voltage Source'], b, 'amp', name, 'frequency', ['f_' name], 'frequency_unit', 'Hz');
+        otherwise, add_block([so 'Controlled Voltage Source'], b);
+    end
+    p = 40 * place(k, :) + 120; if isSource(k), p = p([3 4 1 2]); end % a source's plus side is its second end
+    way = p(3:4) - p(1:2); if abs(way(1)) >= abs(way(2)), turn = {'left', 'right'}; turn = turn{1 + (way(1) >= 0)}; else, turn = {'up', 'down'}; turn = turn{1 + (way(2) >= 0)}; end
+    mid = (p(1:2) + p(3:4)) / 2; set_param(b, 'Orientation', turn, 'Position', round([mid - 20, mid + 20])); h = get_param(b, 'PortHandles'); ends = [h.LConn(1), h.RConn(end)];
+    if isSource(k), ends = flip(ends); end
+    ports(k, :) = num2cell(ends);
+    if ismember(kind, {'square', 'triangle'})
+        wave = {'%s*sgn(sin(2*pi*f_%s*u)+1e-9)', '%s*2/pi*asin(sin(2*pi*f_%s*u))'}; f = sprintf(wave{1 + strcmp(kind, 'triangle')}, name, name); at = round([mid(1) - 330, mid(2) - 12]);
+        add_block('simulink/Sources/Clock', [b ' time'], 'Position', [at at + [24 24]]); add_block('simulink/User-Defined Functions/Fcn', [b ' wave'], 'Expr', f, 'Position', [at + [50 -3] at + [190 27]]);
+        add_block('nesl_utility/Simulink-PS Converter', [b ' to volts'], 'Position', [at + [220 0] at + [244 24]]);
+        add_line(m, {[name ' time/1'], [name ' wave/1']}, {[name ' wave/1'], [name ' to volts/1']}); c = get_param([b ' to volts'], 'PortHandles'); add_line(m, c.RConn(1), h.RConn(1), 'autorouting', 'smart');
+    end
+end
+low = 120 + 40 * max(place(:, [2 4]), [], 'all'); add_block([el 'Electrical Reference'], [m '/Ground'], 'Position', round([140 low + 60 170 low + 90])); add_block('nesl_utility/Solver Configuration', [m '/Solver'], 'Position', round([20 low + 60 70 low + 90]));
+g = get_param([m '/Ground'], 'PortHandles'); q = get_param([m '/Solver'], 'PortHandles'); extra = [g.LConn q.LConn q.RConn]; from = [parts{:, 3}]; to = [parts{:, 4}];
+for net = unique([from to]) % one wire after the other, always to the nearest end that isn't joined yet
+    todo = [ports{from == net, 1} ports{to == net, 2}]; if net == 0, todo = [extra todo]; end %#ok<AGROW>
+    spot = zeros(numel(todo), 2); for k = 1:numel(todo), spot(k, :) = get_param(todo(k), 'Position'); end
+    done = 1; left = 2:numel(todo);
+    while ~isempty(left)
+        far = abs(spot(done, 1) - spot(left, 1)') + abs(spot(done, 2) - spot(left, 2)'); [~, best] = min(far(:)); [i, j] = ind2sub(size(far), best);
+        add_line(m, todo(done(i)), todo(left(j)), 'autorouting', 'smart'); done(end + 1) = left(j); left(j) = []; %#ok<SAGROW>
+    end
+end
+set_param(m, 'StopTime', 'stopTime', 'Solver', 'ode23t', 'MaxStep', 'stopTime/1000', 'RelTol', '1e-5', 'AbsTol', '1e-9', 'SimscapeLogType', 'all', 'SimscapeLogName', 'simlog', 'SimscapeLogLimitData', 'off', 'ZoomFactor', 'FitSystem');
+out = sim(m, 'ReturnWorkspaceOutputs', 'on'); simlog = out.simlog; t = simlog.(parts{1, 2}).v.series.time'; volt = zeros(n, numel(t)); amp = volt;
+for k = 1:n, volt(k, :) = simlog.(parts{k, 2}).v.series.values('V')'; amp(k, :) = simlog.(parts{k, 2}).i.series.values('A')'; end
+amp(isSource, :) = -amp(isSource, :); isI = strcmp(parts(:, 1), 'I')'; volt(isI, :) = -volt(isI, :); % counted as in the other exports
+
+figure('Name', 'Circuit from Strike Notes'); names = parts(:, 2)';
+subplot(2, 1, 1); plot(t, volt, 'LineWidth', 1.5); ylabel('Voltage (V)'); legend(names); grid on
+subplot(2, 1, 2); plot(t, amp, 'LineWidth', 1.5); ylabel('Current (A)'); xlabel('Time (s)'); grid on
+fprintf('At the end:\\n');
+for k = 1:numel(names), fprintf('  %s: %.4g V, %.4g A\\n', names{k}, volt(k, end), amp(k, end)); end
+`;
+const X = { KIND, toMatlab, toSimulink, toSimscape, num, nice, pins, build, names, Sim, pace, read, toSpice, fromSpice, check, bare, one, three, key, on }; if (typeof module !== "undefined") module.exports = X; root.circuits = X;
 })(typeof self !== "undefined" ? self : globalThis);

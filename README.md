@@ -2,6 +2,8 @@
 
 A free, open-source notebook for engineering students who write by hand. Cross out a mistake instead of erasing it, solve the math you wrote, and run the circuit you drew.
 
+**New in 3.11:** circuits also export to Simscape, as a real schematic.
+
 **New in 3.10:** a circuit you drew opens in Multisim as a real drawing, with parts, values and wires. Messy drawings are read much better too. [See it in 45 seconds](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#multisim), or [everything in one video](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#new).
 
 **[Open Strike Notes](https://danieltakesgoodcare-ops.github.io/strike-notes/)** · **[Watch what it can do](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html)** · **[Join the Discord](https://discord.gg/mY5XbGdw8F)**
@@ -17,7 +19,7 @@ Nothing to install, no account, no ads. It runs in your browser, and after the f
 - **Solve.** Circle a handwritten problem and tap **Solve**: equations, derivatives, integrals, fractions. Or write `2 + 2 =` and the answer appears.
 - **Run circuits.** Circle a circuit you drew and tap **Run circuit**. It opens beside your note, you type your real values, and it runs with voltages, currents and a graph. Add it to the note and both stand side by side in the PDF.
 - **Circuits full screen.** Change values while it runs, or try a rule, like "Double every source". **Save** puts the colored circuit beside your drawing and on a page of its own. It also saves by itself every 10 minutes, if something changed.
-- **Export circuits.** To Multisim (a `.ms14` file with the circuit drawn in it, ready to simulate. Tested in Multisim 14.3; this is our own reading of the file format, not made or checked by NI), or to LTspice (a `.cir` netlist: File, Open), or to Simulink (a script that builds the circuit as a block diagram and runs it; it needs Simulink, not Simscape), or to MATLAB (a script that solves the circuit and plots it, no toolbox needed. It can't do transistors or op-amps yet).
+- **Export circuits.** To Multisim (a `.ms14` file with the circuit drawn in it, ready to simulate. Tested in Multisim 14.3; this is our own reading of the file format, not made or checked by NI), or to LTspice (a `.cir` netlist: File, Open), or to Simulink (a script that builds the circuit as a block diagram and runs it; it needs Simulink, not Simscape), or to Simscape (a script that builds the circuit from Simscape's own resistors, coils, diodes and sources, laid out like your drawing), or to MATLAB (a script that solves the circuit and plots it, no toolbox needed. It can't do transistors or op-amps yet).
 - **Files.** Opens PDFs, photos (also from an iPhone), Notability notes and SPICE netlists. Saves PDFs (kept under 35 MB), PDFs you can edit again, pictures and circuit files.
 - **Lab mode.** Numbered pages, date and sign-off lines, black pen, no erasing.
 - **Nothing gets lost.** A trash, older versions of every note (with your own server), and undo that still works after you close a note.
