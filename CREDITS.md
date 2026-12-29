@@ -17,6 +17,7 @@ The handwriting model comes from the research paper *CoMER: Modeling Coverage fo
 
 ## Ideas
 
+- [CompressPDF](https://github.com/OpenToolKit/CompressPDF) by OpenToolKit, for making PDFs smaller in the browser with nothing uploaded. It is a great little tool: free, private and open source (GPL-3.0). Strike Notes' own `compress.js` follows the same steps, page to picture to new PDF, and was written new. If you only need to shrink scans, go and use theirs.
 - [Squid](https://squidnotes.com) for how writing with a pen on an endless page should feel.
 - [Samsung Notes](https://www.samsung.com/us/apps/samsung-notes/) for answers that appear while you write.
 - [EveryCircuit](https://everycircuit.com) and [Falstad's circuit simulator](https://www.falstad.com/circuit/) for showing current as moving dots.
