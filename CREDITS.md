@@ -20,6 +20,7 @@ The handwriting model comes from the research paper *CoMER: Modeling Coverage fo
 - [CompressPDF](https://github.com/OpenToolKit/CompressPDF) by OpenToolKit, for making PDFs smaller in the browser with nothing uploaded. It is a great little tool: free, private and open source (GPL-3.0). Strike Notes' own `compress.js` follows the same steps, page to picture to new PDF, and was written new. If you only need to shrink scans, go and use theirs.
 - [Squid](https://squidnotes.com) for how writing with a pen on an endless page should feel.
 - [Samsung Notes](https://www.samsung.com/us/apps/samsung-notes/) for answers that appear while you write.
+- [Image Occlusion Enhanced](https://github.com/glutanimate/image-occlusion-enhanced) for [Anki](https://apps.ankiweb.net), for studying with parts of a picture covered.
 - [EveryCircuit](https://everycircuit.com) and [Falstad's circuit simulator](https://www.falstad.com/circuit/) for showing current as moving dots.
 
 None of their code, pictures or names are part of this app, and none of them are connected to this project. The circuit simulator (`circuit.js`, `sim.js`) was written for Strike Notes. It uses modified nodal analysis, the textbook method that SPICE made famous. The Multisim export (`multisim.js`) writes the file format as we worked it out ourselves, with our own simple symbols. It contains nothing from NI's libraries. Multisim is a trademark of its owner, and this project isn't connected to them.

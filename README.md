@@ -2,6 +2,10 @@
 
 A free, open-source notebook for engineering students who write by hand. Cross out a mistake instead of erasing it, solve the math you wrote, and run the circuit you drew.
 
+**New in 3.13: quiz yourself on your own notes.** Circle an answer, tap **Cover to quiz**, and it's hidden. **Quiz me** in the menu goes through them. What you know comes back after 1, 3, 7, 14, 30 and 60 days, what you missed comes back right away. Testing yourself and spreading it out were the two study methods rated most useful in [a well-known review of the research](https://doi.org/10.1177/1529100612453266).
+
+![An RC circuits note with four covered answers](docs/quiz.png)
+
 **New in 3.12:** open documents and answers straight from [DAJ](https://github.com/danieltakesgoodcare-ops/daj), the free study app, and make any PDF smaller, on your own device. Thank you to [OpenToolKit's CompressPDF](https://github.com/OpenToolKit/CompressPDF) for the idea.
 
 **New in 3.10:** a circuit you drew opens in Multisim as a real drawing, with parts, values and wires. Messy drawings are read much better too. [See it in 45 seconds](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#multisim), or [everything in one video](https://danieltakesgoodcare-ops.github.io/strike-notes/about.html#new).
@@ -23,6 +27,7 @@ Nothing to install, no account, no ads. It runs in your browser, and after the f
 - **DAJ hands over documents:** press **Strike Notes** beside a file in DAJ, or **Export to Strike Notes** under an answer, and write on it here.
 - **Export circuits.** To Multisim (a `.ms14` file with the circuit drawn in it, ready to simulate. Tested in Multisim 14.3; this is our own reading of the file format, not made or checked by NI), or to LTspice (a `.cir` netlist: File, Open), or to Simulink (a script that builds the circuit as a block diagram and runs it; it needs Simulink, not Simscape), or to Simscape (a script that builds the circuit from Simscape's own resistors, coils, diodes and sources, laid out like your drawing), or to MATLAB (a script that solves the circuit and plots it, no toolbox needed. It can't do transistors or op-amps yet).
 - **Files.** Opens PDFs, photos (also from an iPhone), Notability notes and SPICE netlists. Saves PDFs (kept under 35 MB), PDFs you can edit again, pictures and circuit files.
+- **Quiz.** Cover answers in your notes and test yourself. A tap shows one. PDFs always show your work without the covers.
 - **Lab mode.** Numbered pages, date and sign-off lines, black pen, no erasing.
 - **Nothing gets lost.** A trash, older versions of every note (with your own server), and undo that still works after you close a note.
 
@@ -63,7 +68,7 @@ node tests/core_test.js
 node tests/solve_test.js
 node tests/circuit_test.js
 python tests/server_test.py
-node tests/app_test.mjs . sim        # the real app in a hidden browser; also: pages, canvas, files
+node tests/app_test.mjs . sim        # the real app in a hidden browser; also: pages, canvas, files, quiz
 ```
 
 There is no build step. The app is plain JavaScript: `core.js` (pages, joining two devices, PDF), `app.js` (the screen), `solve.js` (math), `circuit.js` and `sim.js` (circuits), `open.js` (other apps' files).

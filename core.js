@@ -5,6 +5,7 @@ const W = 1280, H = 1600;                      // 8 x 10 inches at 160 dots, 0.2
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const meta = (b) => JSON.stringify([b.name, !!b.lab, !!b.hidden]);
+const flat = (e) => e.shape === "cover" || e.shape === "tape";      // white out, and the covers of quiz.js: a filled box, no ink
 const touch = (p) => { p.at = Math.max(Date.now(), (p.at || 0) + 1); return p; };
 const r1 = (n) => Math.round(n * 10) / 10;
 function newPage(from) { return { id: rid(), at: Date.now(), paper: (from && from.paper) || "grid", els: [], marks: [], date: new Date().toLocaleDateString(), ...(from && from.inf ? { inf: true } : {}) }; }
@@ -47,13 +48,13 @@ function cross(a, b, c, d) { const f = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]
 function lines(e) { if (e.t === "stroke") return e.pts; if (e.t === "shape" && e.shape === "line") return [[e.x0, e.y0], [e.x1, e.y1]]; const b = box(e);
   if (e.t === "shape" && e.shape === "ellipse") return Array.from({ length: 25 }, (_, i) => [(b.x0 + b.x1) / 2 + Math.cos(i * Math.PI / 12) * (b.x1 - b.x0) / 2, (b.y0 + b.y1) / 2 + Math.sin(i * Math.PI / 12) * (b.y1 - b.y0) / 2]);
   return [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1], [b.x0, b.y0]]; }
-function hit(e, x, y, d) { const b = box(e); if (x < b.x0 - d || x > b.x1 + d || y < b.y0 - d || y > b.y1 + d) return false; if (e.t === "text" || e.t === "img" || e.shape === "cover") return true;
+function hit(e, x, y, d) { const b = box(e); if (x < b.x0 - d || x > b.x1 + d || y < b.y0 - d || y > b.y1 + d) return false; if (e.t === "text" || e.t === "img" || flat(e)) return true;
   const L = lines(e); if (L.length === 1) return Math.hypot(L[0][0] - x, L[0][1] - y) < d; for (let i = 1; i < L.length; i++) if (segDist(x, y, L[i - 1][0], L[i - 1][1], L[i][0], L[i][1]) < d) return true; return false; }
 function inside(x, y, poly) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; }
 /* Is this element inside the loop? Half of it has to be, so a neighbour the pen only brushes stays. A straight swipe through something counts too. */
 function caught(e, poly) { const L = lines(e), P = []; for (let i = 0; i < L.length; i++) { P.push(L[i]); if (i) for (let k = 1; k < 5; k++) P.push([L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 5, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 5]); }
   if (P.filter((q) => inside(q[0], q[1], poly)).length * 2 >= P.length) return true;
-  if (e.t === "img" || e.shape === "cover") return false;
+  if (e.t === "img" || flat(e)) return false;
   const a = poly[0], z = poly[poly.length - 1]; let len = 0; for (let i = 1; i < poly.length; i++) len += Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]);
   if (Math.hypot(a[0] - z[0], a[1] - z[1]) < len * .6) return false;       // a loop, not a swipe
   if (e.t === "text") return poly.filter((q) => hit(e, q[0], q[1], 0)).length * 3 > poly.length || L.some((_, i) => i && cross(a, z, L[i - 1], L[i]));
@@ -63,7 +64,7 @@ function scale(e, ox, oy, f) { const X = (v) => r1(ox + (v - ox) * f), Y = (v) =
   else { e.x = X(e.x); e.y = Y(e.y); if (e.t === "text") { e.size = r1(e.size * f); delete e.w; } else { e.w *= f; e.h *= f; } } return e; }
 
 /* The eraser that takes only what it touches. -> null: not touched, else what is left of the element */
-function rub(e, x, y, d) { if (e.shape === "cover" || !hit(e, x, y, d)) return null; if (e.t !== "stroke") return []; const P = [], parts = []; let run = [];
+function rub(e, x, y, d) { if (flat(e) || !hit(e, x, y, d)) return null; if (e.t !== "stroke") return []; const P = [], parts = []; let run = [];
   e.pts.forEach((q, i) => { if (i) { const p = e.pts[i - 1], n = segDist(x, y, p[0], p[1], q[0], q[1]) < d ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / Math.max(1, d / 4)) : 1; for (let k = 1; k < n; k++) P.push([r1(p[0] + (q[0] - p[0]) * k / n), r1(p[1] + (q[1] - p[1]) * k / n), p[2] + (q[2] - p[2]) * k / n]); } P.push(q); });
   for (const q of P) { if (Math.hypot(q[0] - x, q[1] - y) < d) { if (run.length > 1) parts.push(run); run = []; } else run.push(q); } if (run.length > 1) parts.push(run); return parts.map((pts) => Object.assign({}, e, { pts })); }
 /* all there is on a page, the red crosses too */
@@ -74,7 +75,7 @@ function fitPage(p) { const n = newPage(p), b = area(p), m = 60; delete n.inf; n
   for (const e of n.els) move(scale(e, 0, 0, f), r1(dx), r1(dy)); for (const k of n.marks) { k.x0 = k.x0 * f + dx; k.x1 = k.x1 * f + dx; k.y0 = k.y0 * f + dy; k.y1 = k.y1 * f + dy; } if (f < 1) n.cell = { f, x: dx, y: dy }; return n; }
 
 /* Cross out what's in the loop; the good work goes to a new page behind this one. -> the new page, null (only crossed out), or false (nothing was in the loop) */
-function crossOut(p, poly, carry) { const got = p.els.filter((e) => !e.struck && e.shape !== "cover" && caught(e, poly)); if (!got.length) return false; got.forEach((e) => { e.struck = true; });
+function crossOut(p, poly, carry) { const got = p.els.filter((e) => !e.struck && !flat(e) && caught(e, poly)); if (!got.length) return false; got.forEach((e) => { e.struck = true; });
   const b = boxOf(got); p.marks.push({ x0: b.x0 - 8, y0: b.y0 - 8, x1: b.x1 + 8, y1: b.y1 + 8 }); touch(p); return carry ? carryOn(p) : null; }
 function carryOn(p) { const n = newPage(p); n.els = copy(p.els.filter((e) => !e.struck)); if (p.bg) n.bg = copy(p.bg); if (p.cell) n.cell = copy(p.cell); if (p.title) n.title = p.title; return n; }
 
