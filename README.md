@@ -16,6 +16,12 @@ A free, open-source notebook for engineering students who write by hand. Cross o
 
 Nothing to install, no account, no ads. It runs in your browser, and after the first visit it also opens without internet. This is an early version. It gets used on a Samsung tablet with an S Pen; other devices are less tested, so [tell me what breaks](https://github.com/danieltakesgoodcare-ops/strike-notes/issues), or ask on [Discord](https://discord.gg/mY5XbGdw8F).
 
+## Two ways to use it
+
+**No home lab? Start here.** [Open the app](https://danieltakesgoodcare-ops.github.io/strike-notes/) and write. Your notes stay in the browser on your device: no account, nothing to install, and it works offline. [Put it on your device](#put-it-on-your-device).
+
+**Got a home lab? Start here.** Run the small server on your NAS or an old computer, and your notes are on all your devices, with older versions of every note. [Your own server](#your-own-server-optional).
+
 ## What it does
 
 - **Write** with pen pressure on an endless page or on single pages, on graph, lined or blank paper. Your palm doesn't draw.
