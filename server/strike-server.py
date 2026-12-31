@@ -65,13 +65,24 @@ def read_math(raw):
     finally: eye.release()
 
 def write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True); tmp = path.with_name(path.name + ".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True); tmp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")   # its own name, so two saves at once never share one
     with open(tmp, "wb") as f: f.write(data); f.flush(); os.fsync(f.fileno())
-    tmp.replace(path)
+    for n in range(6):
+        try: tmp.replace(path); return
+        except PermissionError:   # Windows: the virus scanner is looking at it for a moment
+            if n == 5: tmp.unlink(missing_ok=True); raise
+            time.sleep(.1 * (n + 1))
 def read(i):
     try: return json.loads((BOOKS / f"{i}.json").read_text("utf-8"))
     except FileNotFoundError: return None
 def head(d): return {"id": d["id"], "name": d["name"], "rev": d["rev"], "pages": len(d["pages"]), "hidden": bool(d.get("hidden")), "at": d.get("at", 0)}
+def rev(i):
+    f = BOOKS / f"{i}.json"
+    try:
+        m = f.stat().st_mtime_ns
+        if heads.get(f.name, (0,))[0] != m: heads[f.name] = (m, head(json.loads(f.read_text("utf-8"))))
+        return heads[f.name][1]["rev"]
+    except (OSError, ValueError, KeyError): return 0
 def books():
     out = []
     for f in BOOKS.glob("*.json") if BOOKS.exists() else []:
@@ -111,7 +122,7 @@ def trash_all():
 def put_book(i, d):
     """-> (code, answer)"""
     order, pages, gone = d.get("order"), d.get("pages"), d.get("gone") or {}
-    if not (isinstance(order, list) and isinstance(pages, list) and order and isinstance(gone, dict) and isinstance(d.get("base"), int) and all(isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("els"), list) for p in pages)): return 400, {"error": "bad notebook"}
+    if not (isinstance(order, list) and isinstance(pages, list) and order and isinstance(gone, dict) and isinstance(d.get("base"), int) and all(isinstance(x, str) for x in order) and all(isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("els"), list) for p in pages)): return 400, {"error": "bad notebook"}
     with lock:
         old = read(i)
         if (old["rev"] if old else 0) != d["base"]: return (409, old) if old else (410, {"error": "not here"})
@@ -130,12 +141,12 @@ def put_book(i, d):
         return 200, {"rev": new["rev"]}
 
 class Handler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
+    protocol_version, timeout = "HTTP/1.1", 65   # a device that goes silent doesn't hold a line open for ever
     def send(self, code, body, kind="application/json", keep=False):
         body = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "private, max-age=31536000, immutable" if keep else "no-cache"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
-                     ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'none'")): self.send_header(k, v)
+                     ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")): self.send_header(k, v)
         self.end_headers(); self.wfile.write(body)
     def ask(self):
         u = urllib.parse.urlsplit(self.path); i = dict(urllib.parse.parse_qsl(u.query)).get("id", ""); return u.path.lstrip("/"), i if ID.fullmatch(i) else None
@@ -150,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "api/health": return self.send(200, {"ok": True, "version": 6, "reader": bool(READER)})
         if path == "api/list": return self.send(200, books())
         if i and path == "api/rev":
-            d = next((b for b in books() if b["id"] == i), None); return self.send(200, {"rev": d["rev"] if d else 0})
+            return self.send(200, {"rev": rev(i)})   # asked every few seconds, so it looks at this one notebook only
         if i and path == "api/book":
             try: return self.send(200, (BOOKS / f"{i}.json").read_bytes())
             except OSError: return self.send(404, {"error": "not there"})
@@ -195,6 +206,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception: return self.send(400, {"error": "bad notebook"})
         try: self.send(*put_book(i, d))
         except OSError as e: print("save:", e, flush=True); self.send(507, {"error": "the drive didn't take it"})
+        except (ValueError, KeyError, TypeError) as e: print("save:", type(e).__name__, i, flush=True); self.send(500, {"error": "the notebook on the server is damaged"})   # never written over: versions/ has its older states
     def log_message(self, *a): pass
 
 if __name__ == "__main__":
