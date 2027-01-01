@@ -21,7 +21,7 @@ PORT, BIND = int(os.environ.get("STRIKE_PORT", "8820")), os.environ.get("STRIKE_
 APP = Path(os.environ.get("STRIKE_APP") or HERE.parent)
 DATA = Path(os.environ.get("STRIKE_DATA") or Path.home() / "StrikeNotes")
 BOOKS, PICS, OLD, TRASH = DATA / "books", DATA / "pics", DATA / "versions", DATA / "Trash"
-HOSTS = {"127.0.0.1", "localhost", os.environ.get("STRIKE_ALLOWED_HOST", "localhost").strip().lower()}
+HOSTS = {h for h in ("127.0.0.1", "localhost", os.environ.get("STRIKE_ALLOWED_HOST", "").strip().lower()) if h}
 PLAIN, EXTRA = re.compile(r"(?:lib/)?[a-z][a-z0-9-]{0,30}\.(?:js|mjs|png|webmanifest)"), {"js": "text/javascript", "mjs": "text/javascript", "png": "image/png", "webmanifest": "application/manifest+json"}
 FILES = {"": "text/html; charset=utf-8", "index.html": "text/html; charset=utf-8", "core.js": "text/javascript", "app.js": "text/javascript", "open.js": "text/javascript", "solve.js": "text/javascript", "lib/nerdamer.min.js": "text/javascript", "lib/heic-to.mjs": "text/javascript", "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
          "icon-192.png": "image/png", "icon-512.png": "image/png", "lib/pdf.min.mjs": "text/javascript", "lib/pdf.worker.min.mjs": "text/javascript",
@@ -79,17 +79,19 @@ def head(d): return {"id": d["id"], "name": d["name"], "rev": d["rev"], "pages":
 def rev(i):
     f = BOOKS / f"{i}.json"
     try:
-        m = f.stat().st_mtime_ns
-        if heads.get(f.name, (0,))[0] != m: heads[f.name] = (m, head(json.loads(f.read_text("utf-8"))))
-        return heads[f.name][1]["rev"]
+        st = f.stat(); key = (st.st_mtime_ns, st.st_size)
+        with lock:
+            if heads.get(f.name, (None,))[0] != key: heads[f.name] = (key, head(json.loads(f.read_text("utf-8"))))
+            return heads[f.name][1]["rev"]
     except (OSError, ValueError, KeyError): return 0
 def books():
     out = []
     for f in BOOKS.glob("*.json") if BOOKS.exists() else []:
         try:
-            m = f.stat().st_mtime_ns
-            if heads.get(f.name, (0,))[0] != m: heads[f.name] = (m, head(json.loads(f.read_text("utf-8"))))
-            out.append(heads[f.name][1])
+            st = f.stat(); key = (st.st_mtime_ns, st.st_size)
+            with lock:
+                if heads.get(f.name, (None,))[0] != key: heads[f.name] = (key, head(json.loads(f.read_text("utf-8"))))
+                out.append(heads[f.name][1])
         except (OSError, ValueError, KeyError): continue
     return sorted(out, key=lambda d: -d["at"])
 
@@ -136,6 +138,11 @@ def put_book(i, d):
         new = {"id": i, "name": str(d.get("name") or "Notebook")[:120], "lab": bool(d.get("lab")), "hidden": bool(d.get("hidden")), "rev": d["base"] + 1, "at": int(time.time() * 1000), "gone": gone, "pages": [have[p] for p in order]}
         write(BOOKS / f"{i}.json", json.dumps(new).encode())
         try:
+            st = (BOOKS / f"{i}.json").stat()
+            heads[f"{i}.json"] = ((st.st_mtime_ns, st.st_size), head(new))
+        except OSError:
+            heads.pop(f"{i}.json", None)
+        try:
             if new["hidden"] or old and old.get("hidden"): trash(new)
         except OSError as e: print("trash:", e, flush=True)   # the note itself is safe already
         return 200, {"rev": new["rev"]}
@@ -151,6 +158,9 @@ class Handler(BaseHTTPRequestHandler):
     def ask(self):
         u = urllib.parse.urlsplit(self.path); i = dict(urllib.parse.parse_qsl(u.query)).get("id", ""); return u.path.lstrip("/"), i if ID.fullmatch(i) else None
     def fine(self): return (self.headers.get("Host") or "").split(":")[0].lower() in HOSTS
+    def origin_ok(self):
+        origin = (self.headers.get("Origin") or "").strip()
+        return not origin or urllib.parse.urlsplit(origin).netloc.lower() == (self.headers.get("Host") or "").lower()
     def do_GET(self):
         path, i = self.ask()
         if not self.fine(): return self.send(403, {"error": "bad host"})
@@ -184,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True; path, _ = self.ask()
         try: n = int(self.headers.get("Content-Length") or 0)
         except ValueError: n = 0
-        if not self.fine() or path != "api/math" or self.headers.get("Content-Type") != "image/png": return self.send(403, {"error": "no"})
+        if not self.fine() or not self.origin_ok() or path != "api/math" or self.headers.get("Content-Type") != "image/png": return self.send(403, {"error": "no"})
         if not 0 < n <= 4 * 1024 * 1024: return self.send(413, {"say": "That piece is too big. Circle one problem."})
         raw = self.rfile.read(n)
         if len(raw) != n: return
@@ -194,7 +204,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True; path, i = self.ask()
         try: n = int(self.headers.get("Content-Length") or 0)
         except ValueError: n = 0
-        if not self.fine() or not i or path not in ("api/book", "api/pic"): return self.send(403, {"error": "no"})
+        if not self.fine() or not self.origin_ok() or not i or path not in ("api/book", "api/pic"): return self.send(403, {"error": "no"})
         if not 0 < n <= MOST: return self.send(413, {"error": "too big"})
         raw = self.rfile.read(n)
         if len(raw) != n: return
